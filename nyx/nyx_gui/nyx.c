@@ -22,6 +22,7 @@
 #include <bdk.h>
 
 #include "config.h"
+#include "menu_pin.h"
 #include "hos/hos.h"
 #include <ianos/ianos.h>
 #include <libs/compr/blz.h>
@@ -247,6 +248,8 @@ skip_main_cfg_parse:
 					n_cfg.home_screen    = atoi(kv->val);
 				else if (!strcmp("verification", kv->key))
 					n_cfg.verification   = atoi(kv->val);
+				else if (!strcmp("menu_pin", kv->key) && nyx_pin_valid(kv->val))
+					memcpy(n_cfg.menu_pin, kv->val, sizeof(n_cfg.menu_pin));
 				else if (!strcmp("umsemmcrw",    kv->key))
 					n_cfg.ums_emmc_rw    = atoi(kv->val) == 1;
 				else if (!strcmp("jcdisable",    kv->key))

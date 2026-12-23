@@ -52,6 +52,7 @@ typedef struct _nyx_config
 	u32 timedst;
 	u32 home_screen;
 	u32 verification;
+	char menu_pin[5];
 	u32 ums_emmc_rw;
 	u32 jc_disable;
 	u32 jc_force_right;

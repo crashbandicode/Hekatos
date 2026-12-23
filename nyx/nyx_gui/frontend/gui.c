@@ -25,6 +25,7 @@
 #include "gui_options.h"
 #include <libs/lvgl/lv_themes/lv_theme_hekate.h>
 #include <libs/lvgl/lvgl.h>
+#include "../menu_pin.h"
 #include "../gfx/logos-gui.h"
 
 #include "../config.h"
@@ -1120,6 +1121,38 @@ static lv_res_t _poweroff_action(lv_obj_t *btns, const char *txt)
 	return nyx_mbox_action(btns, txt);
 }
 
+static char pin_input[5];
+static lv_obj_t *pin_label;
+static bool pin_unlocked;
+
+static lv_res_t _unlock_action(lv_obj_t *btns, const char *txt)
+{
+	if (lv_btnm_get_pressed(btns) == 1)
+	{
+		power_set_state(POWER_OFF_RESET);
+		return LV_RES_OK;
+	}
+	if (lv_btnm_get_pressed(btns) != 0 || strcmp(pin_input, n_cfg.menu_pin))
+	{
+		memset(pin_input, 0, sizeof(pin_input));
+		lv_label_set_text(pin_label, "Try again");
+		return LV_RES_OK;
+	}
+	memset(pin_input, 0, sizeof(pin_input));
+	pin_unlocked = true;
+	return nyx_mbox_action(btns, txt);
+}
+
+static lv_res_t _unlock_btnm_action(lv_obj_t *btnm, const char *txt)
+{
+	if (txt)
+	{
+		nyx_pin_key(pin_input, txt);
+		lv_label_set_text(pin_label, "****" + (4 - strlen(pin_input)));
+	}
+	return LV_RES_OK;
+}
+
 static lv_res_t _create_mbox_reload(lv_obj_t *btn)
 {
 	lv_obj_t *dark_bg = lv_obj_create(lv_scr_act(), NULL);
@@ -1192,6 +1225,37 @@ static lv_res_t _create_mbox_poweroff(lv_obj_t *btn)
 	lv_obj_set_top(mbox, true);
 
 	return LV_RES_OK;
+}
+
+static void _create_mbox_unlock(void)
+{
+	lv_obj_t *dark_bg = lv_obj_create(lv_scr_act(), NULL);
+	lv_obj_set_style(dark_bg, &mbox_darken);
+	lv_obj_set_size(dark_bg, LV_HOR_RES, LV_VER_RES);
+
+	static const char * mbox_btn_map[] = { "\221Unlock", "\221Power Off", "" };
+	lv_obj_t *mbox = lv_mbox_create(dark_bg, NULL);
+	lv_mbox_set_recolor_text(mbox, true);
+	lv_obj_set_width(mbox, LV_HOR_RES / 2);
+
+	lv_mbox_set_text(mbox, "Enter the four-digit menu PIN");
+	pin_label = lv_label_create(mbox, NULL);
+	lv_label_set_text(pin_label, "----");
+
+	static const char *mbox_btnm_map[] = {
+		"1", "2", "3", "4", "5", "\n",
+		"6", "7", "8", "9", "0", "\n",
+		"Delete", ""
+	};
+	lv_obj_t *btnm1 = lv_btnm_create(mbox, NULL);
+	lv_btnm_set_map(btnm1, mbox_btnm_map);
+	lv_btnm_set_action(btnm1, _unlock_btnm_action);
+	lv_obj_set_size(btnm1, LV_HOR_RES / 3, LV_VER_RES / 3);
+
+	lv_mbox_add_btns(mbox, mbox_btn_map, _unlock_action);
+
+	lv_obj_align(mbox, NULL, LV_ALIGN_CENTER, 0, 0);
+	lv_obj_set_top(mbox, true);
 }
 
 void nyx_create_onoff_button(lv_theme_t *th, lv_obj_t *parent, lv_obj_t *btn, const char *btn_name, lv_action_t action, bool transparent)
@@ -2397,6 +2461,22 @@ static void _nyx_main_menu(lv_theme_t * th)
 		lv_img_set_src(img, hekate_bg);
 	}
 
+	jc_drv_ctx.cursor = lv_img_create(lv_scr_act(), NULL);
+	lv_img_set_src(jc_drv_ctx.cursor, &touch_cursor);
+	lv_obj_set_opa_scale(jc_drv_ctx.cursor, LV_OPA_TRANSP);
+	lv_obj_set_opa_scale_enable(jc_drv_ctx.cursor, true);
+
+	// Wait before constructing tabs, launch windows or scheduled USB actions.
+	if (nyx_pin_valid(n_cfg.menu_pin))
+	{
+		_create_mbox_unlock();
+		while (!pin_unlocked)
+		{
+			lv_task_handler();
+			usleep(400);
+		}
+	}
+
 	// Add tabview page to screen.
 	lv_obj_t *tv = lv_tabview_create(scr, NULL);
 	if (hekate_bg)
@@ -2538,11 +2618,6 @@ void nyx_load_and_run()
 
 	// Create main menu
 	_nyx_main_menu(th);
-
-	jc_drv_ctx.cursor = lv_img_create(lv_scr_act(), NULL);
-	lv_img_set_src(jc_drv_ctx.cursor, &touch_cursor);
-	lv_obj_set_opa_scale(jc_drv_ctx.cursor, LV_OPA_TRANSP);
-	lv_obj_set_opa_scale_enable(jc_drv_ctx.cursor, true);
 
 	// Check if sd card issues.
 	if (sd_get_mode() == SD_1BIT_HS25)

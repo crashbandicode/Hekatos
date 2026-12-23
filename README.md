@@ -1,3 +1,21 @@
+## Optional Nyx menu PIN
+
+This Hekatos fork adapts [hekate PR #1077 by paulober](https://github.com/CTCaer/hekate/pull/1077)
+(commit 043ebbd5dca73596bafd364e50331c1ff7b53115). It prevents accidental
+access to the graphical menu. Normal autoboot does not prompt.
+
+Add a single menu_pin setting under [config] in bootloader/nyx.ini, with
+exactly four decimal digits after the equals sign. Leading zeroes count.
+The setting is plaintext on removable storage. Missing or invalid values
+disable the prompt. Remove the line on a computer to recover access.
+This does not secure the device, boot ROM, SD contents or the text fallback.
+
+Build Nyx with devkitARM (make -C nyx). Back up bootloader/sys/nyx.bin
+and bootloader/nyx.ini before replacing Nyx with output/nyx.bin. Keep
+the other files matched to the same Hekatos version. Replacing Nyx with
+a standard release removes the prompt. Test keypad handling on a host
+with cc tests/nyx_menu_pin.c -o /tmp/nyx-pin-test and run that executable.
+
 # Hekatos - Nyx
 
 ![Image of Hekatos](./images/preview.png)
